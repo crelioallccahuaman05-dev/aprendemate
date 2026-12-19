@@ -22,28 +22,89 @@ class SistemaAprendeMate:
         return opcion.strip() in opciones
 
     def cargar_temas_iniciales(self):
-        existe = self.bd.consultar("SELECT id FROM temas LIMIT 1")
-        if existe:
-            return
-        t1 = self.registrar_tema(
-            "Operaciones con números enteros","1.° secundaria",
-            "Adición, sustracción, multiplicación y división de enteros.",
-            "Los números enteros incluyen positivos, negativos y cero. "
-            "Al sumar signos diferentes se restan los valores absolutos."
+        # Crea o actualiza el contenido base sin duplicar temas ni ejercicios.
+        tema_enteros = self.bd.conexion.execute(
+            "SELECT codigo FROM temas WHERE titulo=?",
+            ("Operaciones con números enteros",)
+        ).fetchone()
+        if tema_enteros is None:
+            codigo_enteros = self.registrar_tema(
+                "Operaciones con números enteros", "1.° secundaria",
+                "Adición, sustracción, multiplicación y división de enteros.",
+                "Los números enteros incluyen positivos, negativos y cero. "
+                "Al sumar signos diferentes se restan los valores absolutos."
+            )
+        else:
+            codigo_enteros = tema_enteros["codigo"]
+
+        tema_ecuaciones = self.bd.conexion.execute(
+            "SELECT codigo FROM temas WHERE titulo=?",
+            ("Ecuaciones de primer grado",)
+        ).fetchone()
+        descripcion = (
+            "Concepto, elementos, lenguaje algebraico, propiedades de la igualdad, "
+            "transposición de términos y resolución de ecuaciones lineales con una incógnita."
         )
-        self.agregar_ejercicio(t1,"¿Cuánto es (-8) + 13?",
-            {"A":"5","B":"-5","C":"21","D":"-21"},"A",
-            "Los signos son diferentes: 13 - 8 = 5.")
-        self.agregar_ejercicio(t1,"¿Cuánto es (-4) × 6?",
-            {"A":"24","B":"-24","C":"2","D":"-2"},"B",
-            "El producto de signos diferentes es negativo.")
-        t2 = self.registrar_tema(
-            "Ecuaciones de primer grado","2.° secundaria",
-            "Resolución de ecuaciones con una incógnita.",
-            "Para despejar x se realizan operaciones equivalentes en ambos miembros."
+        teoria = (
+            "ECUACIONES DE PRIMER GRADO CON UNA INCÓGNITA\n\n"
+            "1. Concepto: una ecuación es una igualdad matemática que contiene una o más incógnitas. "
+            "Es de primer grado cuando la incógnita tiene exponente uno. Su forma general es ax + b = 0, "
+            "donde a y b son números reales y a es distinto de cero.\n\n"
+            "2. Elementos: el signo igual (=) separa el primer y segundo miembro; la incógnita es el valor "
+            "desconocido (por ejemplo, x); los coeficientes son los números que multiplican a la incógnita; "
+            "los términos independientes son los números sin incógnita.\n\n"
+            "3. Propiedades de la igualdad: se puede sumar o restar la misma cantidad en ambos miembros; "
+            "también se puede multiplicar o dividir ambos miembros por un mismo número distinto de cero. "
+            "Estas operaciones conservan la igualdad.\n\n"
+            "4. Pasos para resolver: (a) eliminar paréntesis aplicando la propiedad distributiva; "
+            "(b) reducir términos semejantes; (c) reunir los términos con x en un miembro y los números "
+            "en el otro, realizando la misma operación en ambos lados; (d) dividir entre el coeficiente "
+            "de x; (e) comprobar el resultado sustituyendo el valor hallado en la ecuación original.\n\n"
+            "5. Ejemplo 1: x + 7 = 15. Restamos 7 a ambos miembros: x = 15 - 7; por tanto x = 8. "
+            "Comprobación: 8 + 7 = 15.\n\n"
+            "6. Ejemplo 2: 3x - 5 = 16. Sumamos 5: 3x = 21. Dividimos entre 3: x = 7. "
+            "Comprobación: 3(7) - 5 = 16.\n\n"
+            "7. Ejemplo 3: 2(x + 3) = 14. Aplicamos distributiva: 2x + 6 = 14. Restamos 6: "
+            "2x = 8. Dividimos entre 2: x = 4.\n\n"
+            "8. Clasificación según sus soluciones: compatible determinada, cuando tiene una solución; "
+            "compatible indeterminada, cuando tiene infinitas soluciones; e incompatible, cuando no tiene solución.\n\n"
+            "9. Aplicaciones: permite resolver situaciones de edades, compras, cantidades, perímetros, "
+            "repartos y problemas donde se desconoce un valor. Para plantear un problema, se define la "
+            "incógnita, se expresa la situación mediante una igualdad, se resuelve y se interpreta la respuesta."
         )
-        self.agregar_ejercicio(t2,"Si x + 7 = 15, ¿cuánto vale x?",
-            {"A":"22","B":"7","C":"8","D":"9"},"C","x = 15 - 7 = 8.")
+        if tema_ecuaciones is None:
+            codigo_ecuaciones = self.registrar_tema(
+                "Ecuaciones de primer grado", "2.° secundaria", descripcion, teoria
+            )
+        else:
+            codigo_ecuaciones = tema_ecuaciones["codigo"]
+            self.bd.ejecutar(
+                "UPDATE temas SET descripcion=?, teoria=? WHERE codigo=?",
+                (descripcion, teoria, codigo_ecuaciones)
+            )
+
+        ejercicios = [
+            (codigo_enteros, "¿Cuánto es (-8) + 13?", {"A": "5", "B": "-5", "C": "21", "D": "-21"}, "A", "Los signos son diferentes: 13 - 8 = 5."),
+            (codigo_enteros, "¿Cuánto es (-4) × 6?", {"A": "24", "B": "-24", "C": "2", "D": "-2"}, "B", "El producto de signos diferentes es negativo."),
+            (codigo_ecuaciones, "Resuelve: x + 7 = 15", {"A": "22", "B": "7", "C": "8", "D": "9"}, "C", "Restamos 7 en ambos miembros: x = 15 - 7 = 8."),
+            (codigo_ecuaciones, "Resuelve: x - 9 = 4", {"A": "13", "B": "-5", "C": "5", "D": "12"}, "A", "Sumamos 9 en ambos miembros: x = 4 + 9 = 13."),
+            (codigo_ecuaciones, "Resuelve: 3x = 24", {"A": "6", "B": "8", "C": "21", "D": "27"}, "B", "Dividimos ambos miembros entre 3: x = 24 / 3 = 8."),
+            (codigo_ecuaciones, "Resuelve: 2x + 5 = 17", {"A": "5", "B": "11", "C": "6", "D": "7"}, "C", "Restamos 5: 2x = 12. Dividimos entre 2: x = 6."),
+            (codigo_ecuaciones, "Resuelve: 5x - 10 = 15", {"A": "1", "B": "3", "C": "5", "D": "7"}, "C", "Sumamos 10: 5x = 25. Dividimos entre 5: x = 5."),
+            (codigo_ecuaciones, "Resuelve: 4(x + 2) = 24", {"A": "4", "B": "6", "C": "8", "D": "10"}, "A", "Aplicamos distributiva: 4x + 8 = 24. Entonces 4x = 16 y x = 4."),
+            (codigo_ecuaciones, "Resuelve: 2x + 3 = x + 9", {"A": "3", "B": "6", "C": "9", "D": "12"}, "B", "Restamos x y 3: x = 9 - 3 = 6."),
+            (codigo_ecuaciones, "¿Cuál es la solución de 7x = 0?", {"A": "7", "B": "1", "C": "0", "D": "-7"}, "C", "Dividimos entre 7: x = 0."),
+            (codigo_ecuaciones, "Un número aumentado en 12 es 20. ¿Cuál es el número?", {"A": "8", "B": "12", "C": "20", "D": "32"}, "A", "Planteamos x + 12 = 20. Restamos 12: x = 8."),
+            (codigo_ecuaciones, "El doble de un número es 30. ¿Cuál es el número?", {"A": "10", "B": "15", "C": "20", "D": "28"}, "B", "Planteamos 2x = 30. Dividimos entre 2: x = 15."),
+        ]
+        for codigo, enunciado, alternativas, respuesta, explicacion in ejercicios:
+            tema = self.buscar_tema(codigo)
+            existe = self.bd.conexion.execute(
+                "SELECT id FROM ejercicios WHERE tema_id=? AND enunciado=?",
+                (tema["id"], enunciado)
+            ).fetchone()
+            if existe is None:
+                self.agregar_ejercicio(codigo, enunciado, alternativas, respuesta, explicacion)
 
     def autenticar(self, usuario, clave):
         fila = self.bd.conexion.execute(
