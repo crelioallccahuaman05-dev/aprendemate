@@ -12,6 +12,7 @@ class BaseDatos:
         self.conexion.execute("PRAGMA foreign_keys = ON")
         self.crear_tablas()
         self.crear_docente_inicial()
+        self.crear_estudiantes_iniciales()
 
     def crear_tablas(self):
         with self.conexion:
@@ -53,6 +54,35 @@ class BaseDatos:
                 ("D001", "Docente Administrador", "docente", "1234", "docente", "Matemática")
             )
             self.conexion.commit()
+
+    def crear_estudiantes_iniciales(self):
+        """Registra los diez estudiantes de ejemplo sin duplicarlos al reiniciar."""
+        estudiantes = [
+            ("EST001", "Juan"),
+            ("EST002", "Elvis"),
+            ("EST003", "Flor"),
+            ("EST004", "Karina"),
+            ("EST005", "Pedro"),
+            ("EST006", "Luz"),
+            ("EST007", "Leydy"),
+            ("EST008", "Matias"),
+            ("EST009", "Cielo"),
+            ("EST010", "Mario"),
+        ]
+        with self.conexion:
+            for codigo, nombre in estudiantes:
+                usuario = nombre.lower()
+                existe = self.conexion.execute(
+                    "SELECT id FROM usuarios WHERE codigo = ? OR usuario = ?",
+                    (codigo, usuario)
+                ).fetchone()
+                if existe is None:
+                    self.conexion.execute(
+                        """INSERT INTO usuarios
+                           (codigo,nombre,usuario,clave,rol,grado)
+                           VALUES(?,?,?,?,?,?)""",
+                        (codigo, nombre, usuario, "1234", "estudiante", "1.° secundaria")
+                    )
 
     def cerrar(self):
         self.conexion.close()
